@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Entropy Quest — Order from Disorder</title>
+  <!--
+    Entropy Quest — A single‑file educational web game that demonstrates
+    local ordering with global entropy increase across five analogies:
+    1) Dice/Matches (granular self‑organization)
+    2) Rubber Band (entropic elasticity)
+    3) Drug–Protein Binding (enthalpy–entropy compensation)
+    4) Forging Iron (metallurgy: heat/hammer/cool)
+    5) Protein Folding (hydrophobic effect, solvent entropy)
+
+    Author: ChatGPT (for Dr. Ahmed M. Sayed)
+    License: MIT
+
+    How to deploy on GitHub Pages
+    ---------------------------------
+    1) Create a new GitHub repo (public). Name can be anything (e.g., entropy-quest).
+    2) Add this file as `index.html` at the repo root and commit.
+    3) In GitHub: Settings → Pages → Build and deployment → Source = "Deploy from a branch",
+       select the default branch (e.g., main) and folder = / (root). Save.
+    4) Wait for Pages to publish; your site will be live at https://<username>.github.io/<repo>/
+
+    No external libraries used. Everything is self‑contained in this file.
+  -->
+  <style>
+    :root{
+      --bg: #0b1020;
+      --panel: #121a33;
+      --panel-2: #0f1730;
+      --text: #e7ecff;
+      --muted: #aeb8d6;
+      --accent: #6ea8ff;
+      --good: #3fd691;
+      --warn: #ffd36e;
+      --bad: #ff6e6e;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,Segoe UI,Roboto,Helvetica,Arial}
+    a{color:var(--accent)}
+    .wrap{max-width:1100px;margin:0 auto;padding:24px}
+    header{display:flex;gap:18px;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .brand{display:flex;gap:14px;align-items:center}
+    .logo{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#7aa0ff,#3f66ff);box-shadow:var(--shadow)}
+    h1{margin:0;font-size:1.4rem;font-weight:800;letter-spacing:.3px}
+
+    .card{background:linear-gradient(180deg,var(--panel),var(--panel-2));padding:18px 18px 16px;border-radius:var(--radius);box-shadow:var(--shadow);margin:12px 0}
+    .grid{display:grid;gap:16px}
+    @media(min-width:920px){.grid{grid-template-columns:1.2fr .8fr}}
+
+    .toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+    button{appearance:none;border:none;padding:10px 14px;border-radius:14px;cursor:pointer;font-weight:700;background:#1b2650;color:var(--text);box-shadow:var(--shadow);transition:.18s}
+    button:hover{transform:translateY(-1px)}
+    .primary{background:linear-gradient(135deg,#5a86ff,#3d63ff)}
+    .ghost{background:#11193a}
+    .good{background:linear-gradient(135deg,#3fd691,#23b86f)}
+    .warn{background:linear-gradient(135deg,#ffd36e,#ffb347);color:#21242b}
+    .bad{background:linear-gradient(135deg,#ff8585,#ff6060)}
+
+    .row{display:flex;gap:14px;align-items:center}
+    .pill{padding:6px 10px;border-radius:999px;background:#1a2144;color:var(--muted);font-weight:700;font-size:.82rem}
+
+    .meter{height:12px;background:#0d1430;border-radius:999px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
+    .meter>span{display:block;height:100%;background:linear-gradient(90deg,#6ea8ff,#9dd0ff);width:0;transition:width .5s}
+    .meter.good>span{background:linear-gradient(90deg,#3fd691,#9bf0c8)}
+    .meter.bad>span{background:linear-gradient(90deg,#ff8585,#ffc0c0)}
+
+    .panel{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .box{background:#0e1533;border-radius:16px;padding:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+    .box h3{margin:0 0 8px;font-size:1rem}
+
+    .sim{height:220px;background:#0c1330;border-radius:14px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.06)}
+    .chip{position:absolute;width:16px;height:16px;border-radius:4px;background:#6ea8ff;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+    .match{position:absolute;width:4px;height:38px;border-radius:3px;background:#ffbb66;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+    .die{position:absolute;width:20px;height:20px;border-radius:6px;background:#f7f7ff;box-shadow:0 4px 10px rgba(0,0,0,.3);display:grid;place-items:center;font-size:.7rem;color:#111}
+
+    .hud{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .hud .box p{margin:.2rem 0;color:var(--muted)}
+
+    .note{color:var(--muted);font-size:.95rem}
+    .kbd{background:#0e1533;border:1px solid rgba(255,255,255,.1);padding:2px 6px;border-radius:6px}
+
+    .footer{opacity:.8;margin-top:14px;font-size:.9rem}
+
+    .toast{position:fixed;right:16px;bottom:16px;background:#0d1533;border:1px solid rgba(255,255,255,.1);padding:12px 14px;border-radius:12px;box-shadow:var(--shadow);display:none}
+    .show{display:block;animation:pop .5s ease}
+    @keyframes pop{from{transform:translateY(10px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+    .level-badge{font-weight:800;letter-spacing:.4px;margin-left:8px;color:#9dd0ff}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo"></div>
+        <div>
+          <h1>Entropy Quest <span class="level-badge" id="levelName">Level 1 · Dice & Matches</span></h1>
+          <div class="note">A playable, single‑file demonstration of local ordering with global entropy increase. Make order without breaking the Second Law.</div>
+        </div>
+      </div>
+      <div class="row">
+        <span class="pill" id="progressPill">Progress: 0/5</span>
+        <button class="ghost" id="resetBtn" title="Reset all progress">Reset</button>
+        <button class="primary" id="helpBtn">How to Play</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="toolbar">
+          <button class="primary" id="actionA">Shake / Drive</button>
+          <button class="good" id="actionB">Release / Cool / Water Out</button>
+          <button class="warn" id="actionC">Constrain / Hammer / Align</button>
+          <button class="bad" id="undoBtn">Undo Move</button>
+        </div>
+        <div class="panel">
+          <div class="box">
+            <h3>System</h3>
+            <div class="meter" title="System Entropy">
+              <span id="sEntropyBar"></span>
+            </div>
+            <p class="note">Goal: <strong>Lower</strong> system entropy enough to reach an ordered state.</p>
+            <div class="sim" id="sim"></div>
+          </div>
+          <div class="box">
+            <h3>Environment</h3>
+            <div class="meter good" title="Environment Entropy">
+              <span id="eEntropyBar"></span>
+            </div>
+            <p class="note">Constraint: total entropy <strong>must increase</strong> (Second Law).</p>
+            <div class="hud">
+              <div class="box">
+                <p><strong>ΔS<sub>system</sub>:</strong> <span id="dSs">0.00</span></p>
+                <p><strong>ΔS<sub>env</sub>:</strong> <span id="dSe">0.00</span></p>
+                <p><strong>ΔS<sub>total</sub>:</strong> <span id="dSt">0.00</span></p>
+              </div>
+              <div class="box">
+                <p><strong>ΔH (heat released):</strong> <span id="dH">0.00</span></p>
+                <p><strong>ΔG = ΔH − TΔS:</strong> <span id="dG">0.00</span></p>
+                <p class="note">T = 298 K (fixed for demo)</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Level Brief</h3>
+        <p id="brief" class="note"></p>
+        <div class="toolbar">
+          <button class="good" id="winBtn">Check Win</button>
+          <button class="ghost" id="nextBtn">Next Level ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">Tip: press <span class="kbd">?</span> for help, <span class="kbd">Z</span> to undo, <span class="kbd">N</span> for next. Progress auto‑saves (localStorage).</div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // -----------------------
+    // Core model and state
+    // -----------------------
+    const T = 298; // K (fixed for demo)
+    const levels = [
+      {
+        name: 'Level 1 · Dice & Matches',
+        brief: 'Shake inside a container to dissipate energy (sound/heat), then align under constraints. Lower system entropy while ensuring ΔS_total > 0.',
+        s0: 0.75, e0: 0.05,
+        actions: {
+          A: { dSs: -0.05, dSe: +0.10, dH: +0.06, hint: 'Driving adds collisions; environment entropy ↑, system nudges toward stability.'},
+          B: { dSs: -0.10, dSe: +0.15, dH: +0.08, hint: 'Releasing rattled energy as heat/sound; local order emerges.'},
+          C: { dSs: -0.20, dSe: +0.05, dH: +0.03, hint: 'Confinement/aligning reduces microstates sharply.'}
+        },
+        win: { sMax: 0.35, dStMin: 0.10 }
+      },
+      {
+        name: 'Level 2 · Rubber Band',
+        brief: 'Stretch aligns chains (entropy ↓) and releases heat (band warms). Balance steps so ΔS_total stays positive.',
+        s0: 0.68, e0: 0.10,
+        actions: {
+          A: { dSs: -0.12, dSe: +0.14, dH: +0.10, hint: 'Stretch: chains align; heat released.'},
+          B: { dSs: +0.08, dSe: +0.02, dH: -0.03, hint: 'Slight relax and dissipate residual energy.'},
+          C: { dSs: -0.10, dSe: +0.06, dH: +0.05, hint: 'Constrain to hold order.'}
+        },
+        win: { sMax: 0.30, dStMin: 0.10 }
+      },
+      {
+        name: 'Level 3 · Drug–Protein Binding',
+        brief: 'Binding fixes ligand/protein (entropy ↓) but releases ordered waters (entropy ↑ in solvent).',
+        s0: 0.62, e0: 0.12,
+        actions: {
+          A: { dSs: -0.15, dSe: +0.16, dH: +0.12, hint: 'Hydration waters expelled; environment entropy ↑.'},
+          B: { dSs: -0.08, dSe: +0.07, dH: +0.05, hint: 'Form H-bonds/VDW/π: heat release (ΔH < 0 mag).'},
+          C: { dSs: -0.07, dSe: +0.04, dH: +0.03, hint: 'Induced fit constraints reduce microstates.'}
+        },
+        win: { sMax: 0.28, dStMin: 0.12 }
+      },
+      {
+        name: 'Level 4 · Forging Iron',
+        brief: 'Heat → disorder (mobile defects); Hammer → order (grain refinement); Cool → export heat. Achieve strong, ordered microstructure.',
+        s0: 0.70, e0: 0.08,
+        actions: {
+          A: { dSs: -0.06, dSe: +0.12, dH: +0.10, hint: 'Hammering drives defects to lower‑energy arrangements.'},
+          B: { dSs: -0.10, dSe: +0.14, dH: +0.12, hint: 'Cooling exports heat; trap ordered state.'},
+          C: { dSs: -0.18, dSe: +0.06, dH: +0.04, hint: 'Constrain/forge shape; grains align/refine.'}
+        },
+        win: { sMax: 0.32, dStMin: 0.14 }
+      },
+      {
+        name: 'Level 5 · Protein Folding',
+        brief: 'Fold chain (entropy ↓) while releasing water (entropy ↑) and interaction heat. Reach native basin with ΔS_total > 0.',
+        s0: 0.65, e0: 0.10,
+        actions: {
+          A: { dSs: -0.14, dSe: +0.15, dH: +0.12, hint: 'Hydrophobic collapse expels waters → solvent entropy ↑.'},
+          B: { dSs: -0.09, dSe: +0.08, dH: +0.06, hint: 'Form H‑bonds/salt bridges (exothermic).'},
+          C: { dSs: -0.06, dSe: +0.05, dH: +0.04, hint: 'Chaperone‑like constraint/anneal.'}
+        },
+        win: { sMax: 0.26, dStMin: 0.15 }
+      }
+    ];
+
+    let state = {
+      level: 0,
+      sEntropy: 0, // 0..1 (lower = more ordered)
+      eEntropy: 0, // 0..1 (higher = more entropy in env)
+      dSs: 0, dSe: 0, dSt: 0, dH: 0, dG: 0,
+      history: []
+    };
+
+    // Load/save progress
+    const save = ()=> localStorage.setItem('entropyQuest', JSON.stringify({lvl: state.level, clear: getClears()}));
+    const load = ()=> {
+      const s = localStorage.getItem('entropyQuest');
+      if(!s) return;
+      try{ const o = JSON.parse(s); if(Number.isInteger(o.lvl)) state.level = Math.max(0, Math.min(levels.length-1, o.lvl));
+        if(Array.isArray(o.clear)) clears = o.clear.slice(0, levels.length); }catch(e){}
+    }
+
+    let clears = Array(levels.length).fill(false);
+    function getClears(){ return clears; }
+
+    const el = id=> document.getElementById(id);
+
+    function toast(msg){
+      const t = el('toast'); t.textContent = msg; t.classList.add('show');
+      setTimeout(()=> t.classList.remove('show'), 2400);
+    }
+
+    function clamp01(x){ return Math.max(0, Math.min(1, x)); }
+
+    function setLevel(i){
+      const L = levels[i];
+      state.level = i;
+      state.sEntropy = L.s0; state.eEntropy = L.e0;
+      state.dSs = 0; state.dSe = 0; state.dSt = 0; state.dH = 0; state.dG = 0;
+      state.history = [];
+      el('levelName').textContent = L.name;
+      el('brief').textContent = L.brief;
+      updateMeters(true);
+      drawSim();
+      el('progressPill').textContent = `Progress: ${clears.filter(Boolean).length}/${levels.length}`;
+      save();
+    }
+
+    function pushHistory(){
+      state.history.push({ ...state });
+      if(state.history.length>40) state.history.shift();
+    }
+
+    function popHistory(){
+      if(!state.history.length) return;
+      const last = state.history.pop();
+      Object.assign(state, last);
+      updateMeters(true); drawSim();
+    }
+
+    function step(act){
+      const L = levels[state.level]; const A = L.actions[act];
+      pushHistory();
+      state.sEntropy = clamp01(state.sEntropy + A.dSs);
+      state.eEntropy = clamp01(state.eEntropy + A.dSe);
+      state.dSs += A.dSs; state.dSe += A.dSe; state.dSt = state.dSs + state.dSe;
+      state.dH += A.dH;
+      state.dG = state.dH - (T/1000) * state.dSt; // scaled for demo readability
+      updateMeters(); drawSim(); toast(A.hint);
+    }
+
+    function updateMeters(instant){
+      const sBar = el('sEntropyBar');
+      const eBar = el('eEntropyBar');
+      sBar.style.transition = eBar.style.transition = instant? 'width 0s':'width .5s';
+      sBar.style.width = `${(1-state.sEntropy)*100}%`;
+      eBar.style.width = `${state.eEntropy*100}%`;
+      el('dSs').textContent = state.dSs.toFixed(2);
+      el('dSe').textContent = state.dSe.toFixed(2);
+      el('dSt').textContent = state.dSt.toFixed(2);
+      el('dH').textContent = state.dH.toFixed(2);
+      el('dG').textContent = state.dG.toFixed(2);
+    }
+
+    function checkWin(){
+      const L = levels[state.level];
+      const okSystem = state.sEntropy <= L.win.sMax;
+      const okTotal = state.dSt >= L.win.dStMin;
+      if(okSystem && okTotal){
+        clears[state.level] = true; save();
+        toast('Success! Local order achieved and ΔS_total > 0.');
+        el('progressPill').textContent = `Progress: ${clears.filter(Boolean).length}/${levels.length}`;
+      } else {
+        toast(`Not yet. Need system entropy ≤ ${L.win.sMax.toFixed(2)} and ΔS_total ≥ ${L.win.dStMin.toFixed(2)}.`);
+      }
+    }
+
+    function nextLevel(){
+      const n = (state.level + 1) % levels.length; setLevel(n);
+    }
+
+    function resetAll(){
+      if(confirm('Reset all progress?')){
+        clears = Array(levels.length).fill(false);
+        localStorage.removeItem('entropyQuest');
+        setLevel(0);
+        toast('Progress reset.');
+      }
+    }
+
+    // -----------------------
+    // Simple visual sim per level
+    // -----------------------
+    const sim = el('sim');
+
+    function drawSim(){
+      sim.innerHTML = '';
+      const L = levels[state.level];
+      if(state.level===0){
+        // Dice/Matches: particles align into a row as system entropy drops
+        const N = 12;
+        for(let i=0;i<N;i++){
+          const d = document.createElement('div');
+          if(i<6){ d.className='die'; d.textContent = (i%6)+1; }
+          else { d.className='match'; }
+          const t = 1-state.sEntropy; // order
+          const y = 20 + (i<6? 20:140);
+          const x = 10 + i* ( (sim.clientWidth-40)/N );
+          const jitter = (1-t)*40;
+          d.style.left = (x + (Math.random()-0.5)*jitter) + 'px';
+          d.style.top = (y + (Math.random()-0.5)*jitter) + 'px';
+          sim.appendChild(d);
+        }
+      }
+      else if(state.level===1){
+        // Rubber band: chips align along a line as order increases
+        const N = 24; const t = 1-state.sEntropy;
+        for(let i=0;i<N;i++){
+          const c = document.createElement('div'); c.className='chip';
+          const x = 20 + i*((sim.clientWidth-40)/N);
+          const yBase = sim.clientHeight/2 + Math.sin(i/2)*(18*(1-t));
+          const jitter = (1-t)*30;
+          c.style.left = (x + (Math.random()-0.5)*jitter) + 'px';
+          c.style.top = (yBase + (Math.random()-0.5)*jitter) + 'px';
+          sim.appendChild(c);
+        }
+      }
+      else if(state.level===2){
+        // Drug–Protein: chips funnel into a pocket region as order increases
+        const N = 32; const t = 1-state.sEntropy;
+        const pocketX = sim.clientWidth*0.75, pocketY = sim.clientHeight*0.5;
+        for(let i=0;i<N;i++){
+          const c = document.createElement('div'); c.className='chip';
+          const ang = Math.random()*2*Math.PI; const r = 60 + Math.random()*80*(1-t);
+          const x = pocketX + Math.cos(ang)*r; const y = pocketY + Math.sin(ang)*r;
+          c.style.left = x+'px'; c.style.top = y+'px';
+          sim.appendChild(c);
+        }
+      }
+      else if(state.level===3){
+        // Forging: squares align into bands (grain refinement)
+        const cols = 10, rows = 6; const t = 1-state.sEntropy;
+        for(let r=0;r<rows;r++){
+          for(let c=0;c<cols;c++){
+            const d = document.createElement('div'); d.className='die'; d.textContent='';
+            const x = 20 + c*((sim.clientWidth-40)/cols);
+            const y = 20 + r*((sim.clientHeight-40)/rows);
+            const jitter = (1-t)*28;
+            d.style.left = (x + (Math.random()-0.5)*jitter) + 'px';
+            d.style.top = (y + (Math.random()-0.5)*jitter) + 'px';
+            sim.appendChild(d);
+          }
+        }
+      }
+      else if(state.level===4){
+        // Protein folding: points collapse toward a central basin as order increases
+        const N = 40; const t = 1-state.sEntropy; const cx = sim.clientWidth/2, cy = sim.clientHeight/2;
+        for(let i=0;i<N;i++){
+          const c = document.createElement('div'); c.className='chip';
+          const ang = Math.random()*2*Math.PI; const R = 90*(1-t)+20;
+          const r = Math.random()*R;
+          c.style.left = (cx + Math.cos(ang)*r) + 'px';
+          c.style.top  = (cy + Math.sin(ang)*r) + 'px';
+          sim.appendChild(c);
+        }
+      }
+    }
+
+    // -----------------------
+    // Events
+    // -----------------------
+    el('actionA').addEventListener('click', ()=> step('A'));
+    el('actionB').addEventListener('click', ()=> step('B'));
+    el('actionC').addEventListener('click', ()=> step('C'));
+    el('undoBtn').addEventListener('click', popHistory);
+    el('winBtn').addEventListener('click', checkWin);
+    el('nextBtn').addEventListener('click', nextLevel);
+    el('resetBtn').addEventListener('click', resetAll);
+
+    el('helpBtn').addEventListener('click', ()=>{
+      alert(
+        'Goal: create local order (lower system entropy) while keeping total entropy positive.\n\n'+
+        'Controls:\n'+
+        '• Shake/Drive (A): adds energy that is exported to environment (ΔS_env ↑).\n'+
+        '• Release/Cool/Water Out (B): exports heat/disorder to environment.\n'+
+        '• Constrain/Hammer/Align (C): reduces system microstates.\n\n'+
+        'Win when System Entropy ≤ target AND ΔS_total ≥ threshold.'
+      );
+    });
+
+    window.addEventListener('keydown', (e)=>{
+      if(e.key==='?') el('helpBtn').click();
+      if(e.key==='z' || e.key==='Z') popHistory();
+      if(e.key==='n' || e.key==='N') nextLevel();
+    });
+
+    // -----------------------
+    // Init
+    // -----------------------
+    function init(){
+      load(); setLevel(state.level);
+      window.addEventListener('resize', drawSim);
+    }
+    init();
+  </script>
+</body>
+</html>
